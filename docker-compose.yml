@@ -1,0 +1,105 @@
+services:
+  mysql:
+    image: mysql:8.0
+    platform: linux/amd64
+    container_name: realestate-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: realestate123
+      MYSQL_DATABASE: real_estate_db
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend-core/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "3307:3306"
+    networks:
+      - realestate-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prealestate123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend-core
+      dockerfile: Dockerfile
+    container_name: realestate-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend-core/.env.docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./backend-core/src:/app/src
+      - ./backend-core/uploads:/app/uploads
+    ports:
+      - "3000:3000"
+    networks:
+      - realestate-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: realestate-ai
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./ai-service/app:/app/app
+    ports:
+      - "8000:8000"
+    networks:
+      - realestate-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: realestate-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3000
+      VITE_AI_URL: http://localhost:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+      - ./frontend/vite.config.js:/app/vite.config.js
+    ports:
+      - "5173:5173"
+    networks:
+      - realestate-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5173"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  mysql_data:
+
+networks:
+  realestate-net:
+    driver: bridge

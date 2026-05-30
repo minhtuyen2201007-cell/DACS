@@ -1,0 +1,8 @@
+{
+  "watch": ["src"],
+  "ext": "js,json",
+  "ignore": ["src/**/*.test.js", "uploads"],
+  "exec": "node src/server.js",
+  "legacyWatch": true,
+  "polling": true
+}

@@ -1,0 +1,13 @@
+node_modules
+npm-debug.log
+.env
+.env.*
+!.env.docker
+uploads/*
+!uploads/.gitkeep
+dist
+.git
+.gitignore
+*.md
+Dockerfile
+.dockerignore
